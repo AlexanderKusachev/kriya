@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Крийя">
+    <meta name="theme-color" content="#141310" id="themeMeta">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%23141310'/><circle cx='50' cy='50' r='34' fill='none' stroke='%23d4ba8a' stroke-width='3'/><circle cx='50' cy='50' r='28' fill='none' stroke='%23d4ba8a' stroke-width='1.5' opacity='0.6'/></svg>">
+    <title>Утренняя Крийя</title>
+    <script>
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+    </script>
+    <style>
+        :root {
+            --bg-top: #26231c;
+            --bg-bottom: #12110e;
+            --surface: rgba(255, 250, 240, 0.045);
+            --surface-hover: rgba(255, 250, 240, 0.08);
+            --surface-solid: #1c1a15;
+            --gold: #d2b682;
+            --gold-bright: #e6cfa3;
+            --gold-dim: rgba(210, 182, 130, 0.25);
+            --text-main: #f3efe6;
+            --text-muted: #9e988c;
+            --btn-bg: #dec392;
+            --btn-text: #1c1912;
+            --green: #4caf73;
+            --border: rgba(210, 182, 130, 0.18);
+            --nav-bg: rgba(18, 17, 14, 0.92);
+            --serif: Georgia, "Times New Roman", "Palatino Linotype", serif;
+            --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+        }
+
+        [data-theme="light"] {
+            --bg-top: #f7f3eb;
+            --bg-bottom: #ebe4d5;
+            --surface: rgba(45, 38, 25, 0.045);
+            --surface-hover: rgba(45, 38, 25, 0.08);
+            --surface-solid: #f2ece0;
+            --gold: #8c6d3f;
+            --gold-bright: #6e5229;
+            --gold-dim: rgba(140, 109, 63, 0.24);
+            --text-main: #242018;
+            --text-muted: #6e675b;
+            --btn-bg: #8c6d3f;
+            --btn-text: #fbf8f1;
+            --green: #2e7d4f;
+            --border: rgba(140, 109, 63, 0.22);
+            --nav-bg: rgba(242, 236, 224, 0.94);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+        html, body {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            max-height: 100dvh;
+            background: radial-gradient(circle at 50% 15%, var(--bg-top) 0%, var(--bg-bottom) 85%);
+            background-color: var(--bg-bottom);
+            color: var(--text-main);
+            font-family: var(--sans);
+            display: flex; flex-direction: column;
+            padding-top: max(8px, calc(env(safe-area-inset-top) * 0.65));
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            overflow: hidden;
+            transition: background 0.4s ease, color 0.4s ease;
+        }
+
+        /* Полноэкранный стартовый экран выбора длительности */
+        .welcome-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: radial-gradient(circle at 50% 15%, var(--bg-top) 0%, var(--bg-bottom) 85%);
+            display: flex;
+            flex-direction: column;
+            padding: calc(env(safe-area-inset-top) + 18px) 20px calc(env(safe-area-inset-bottom) + 18px);
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+        .welcome-overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .welcome-head {
+            text-align: center;
+            margin-bottom: 18px;
+            flex-shrink: 0;
+        }
+        .welcome-sub {
+            font-size: 11px; font-weight: 600; letter-spacing: 2px;
+            text-transform: uppercase; color: var(--gold);
+            margin-bottom: 6px;
+        }
+        .welcome-title {
+            font-family: var(--serif);
+            font-size: 28px; font-weight: 400;
+            color: var(--text-main);
+            margin: 0;
+        }
+        .duration-stack {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            width: 100%;
+            max-width: 440px;
+            align-self: center;
+        }
+        .dur-card {
+            flex: 1;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.14s, background 0.2s, border-color 0.2s;
+            color: var(--text-main);
+            padding: 0;
+        }
+        .dur-card:active {
+            transform: scale(0.985);
+            background: var(--surface-hover);
+            border-color: var(--gold);
+        }
+        .dur-card.featured {
+            border-color: var(--gold);
+            background: linear-gradient(135deg, rgba(210, 182, 130, 0.12) 0%, rgba(210, 182, 130, 0.03) 100%);
+        }
+        .dur-mins {
+            font-family: var(--serif);
+            font-size: 56px;
+            font-weight: 400;
+            color: var(--gold-bright);
+            letter-spacing: 2px;
+            line-height: 1;
+        }
+
+        /* Верхняя шапка */
+        .header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 4px 20px 6px;
+            flex-shrink: 0;
+        }
+        .header-titles {
+            display: flex; flex-direction: column; align-items: flex-start;
+        }
+        .header-sub-row {
+            display: flex; align-items: center; gap: 6px;
+            margin-bottom: 2px;
+        }
+        .header-sub-label {
+            font-size: 10px; font-weight: 600; letter-spacing: 1.8px;
+            text-transform: uppercase; color: var(--gold);
+        }
+        .dur-pill-btn {
+            font-family: var(--sans);
+            font-size: 10px; font-weight: 600; letter-spacing: 1.2px;
+            text-transform: uppercase;
+            color: var(--gold-bright);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 2px 9px;
+            cursor: pointer;
+            transition: transform 0.12s, background 0.2s, border-color 0.2s;
+        }
+        .dur-pill-btn:active {
+            transform: scale(0.95);
+            background: var(--surface-hover);
+            border-color: var(--gold);
+        }
+        .header-main {
+            font-family: var(--serif);
+            font-size: 22px; font-weight: 400; letter-spacing: 0.2px;
+            color: var(--text-main);
+            line-height: 1.15;
+        }
+        .header-actions {
+            display: flex; gap: 10px; align-items: center;
+        }
+        .icon-btn {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .icon-btn:active { transform: scale(0.92); background: var(--surface-hover); }
+        .icon-btn.muted { opacity: 0.45; }
+        .icon-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+        .content {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 4px 20px 10px;
+            display: none;
+            flex-direction: column;
+        }
+        .content.active { display: flex; }
+
+        /* Двойное тонкое кольцо таймера */
+        .timer-wrapper {
+            position: relative;
+            width: 210px; height: 210px;
+            margin: 2px auto 10px;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .timer-svg {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            transform: rotate(-90deg);
+        }
+        .ring-bg {
+            fill: none;
+            stroke: var(--gold-dim);
+        }
+        .ring-outer {
+            fill: none;
+            stroke: var(--gold-bright);
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.35s linear;
+        }
+        .ring-inner {
+            fill: none;
+            stroke: var(--gold);
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.35s linear;
+        }
+        .timer-inner {
+            position: relative; z-index: 2;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center;
+        }
+        .stage-label {
+            font-size: 10px; font-weight: 600; letter-spacing: 1.6px;
+            text-transform: uppercase; color: var(--gold);
+            margin-bottom: 3px;
+        }
+        .timer-time {
+            font-family: var(--serif);
+            font-size: 44px; font-weight: 400; font-variant-numeric: tabular-nums;
+            letter-spacing: 1px; color: var(--text-main);
+            line-height: 1.05;
+        }
+        .timer-total-rem {
+            font-size: 11.5px; color: var(--text-muted); margin-top: 5px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Название этапа и описание ПОД кольцом */
+        .phase-info {
+            text-align: center;
+            margin-bottom: 10px;
+            padding: 0 4px;
+            flex-shrink: 0;
+        }
+        .phase-title {
+            font-family: var(--serif);
+            color: var(--text-main); font-size: 20px; font-weight: 400;
+            margin: 0 0 4px;
+        }
+        .phase-desc {
+            color: var(--text-muted); font-size: 12.5px; line-height: 1.4;
+            min-height: 48px; margin: 0;
+        }
+
+        /* Счетчики осознанности */
+        .counters {
+            flex: 1;
+            min-height: 76px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .counter-btn {
+            height: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 10px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: var(--text-main);
+            transition: transform 0.12s, background 0.15s, border-color 0.2s;
+            cursor: pointer;
+        }
+        .counter-btn:active {
+            background: var(--surface-hover);
+            border-color: var(--gold);
+            transform: scale(0.98);
+        }
+        .counter-val {
+            font-family: var(--serif);
+            font-size: 30px; font-weight: 400; display: block; margin-bottom: 3px;
+            color: var(--gold-bright);
+            line-height: 1.05;
+        }
+        .counter-lbl { font-size: 11.5px; color: var(--text-muted); letter-spacing: 0.2px; }
+
+        /* Кнопки управления */
+        .controls { display: flex; gap: 10px; flex-shrink: 0; }
+        .btn {
+            flex: 1; padding: 14px 18px; border-radius: 999px; border: none;
+            font-size: 15px; font-weight: 500; cursor: pointer;
+            letter-spacing: 0.3px;
+            transition: transform 0.12s, opacity 0.2s, background 0.3s;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary {
+            background: var(--btn-bg);
+            color: var(--btn-text);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+        }
+        .btn-secondary {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+        .btn-success {
+            background: var(--green);
+            color: #fff;
+        }
+
+        /* Подвкладки внутри Настроек */
+        .sub-nav {
+            display: flex; background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 999px; padding: 3px;
+            margin-bottom: 14px;
+            flex-shrink: 0;
+        }
+        .sub-tab {
+            flex: 1; text-align: center; padding: 8px 4px; font-size: 13px;
+            font-weight: 500; color: var(--text-muted); border-radius: 999px; cursor: pointer;
+            transition: all 0.25s;
+        }
+        .sub-tab.active {
+            background: var(--btn-bg);
+            color: var(--btn-text);
+            font-weight: 600;
+        }
+        .sub-content { display: none; flex-direction: column; flex: 1; }
+        .sub-content.active { display: flex; }
+
+        /* Карточки для техники, тестов и журнала */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 18px; padding: 16px; margin-bottom: 12px;
+        }
+        .card h3 {
+            font-family: var(--serif);
+            margin: 0 0 6px; font-size: 16px; color: var(--gold-bright); font-weight: 400;
+        }
+        .card p { margin: 0 0 12px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+        .card p:last-child { margin-bottom: 0; }
+
+        input[type="text"] {
+            width: 100%; background: var(--surface);
+            border: 1px solid var(--border); border-radius: 12px;
+            padding: 12px 14px; color: var(--text-main); font-size: 14px; margin-bottom: 12px;
+            user-select: text; outline: none;
+        }
+        input[type="text"]:focus { border-color: var(--gold); }
+        input[type="range"] {
+            width: 100%; accent-color: var(--gold); margin-bottom: 14px;
+        }
+        .stat-row {
+            display: flex; justify-content: space-between; padding: 10px 0;
+            border-bottom: 1px solid var(--border); font-size: 14px;
+        }
+        .stat-row:last-child { border-bottom: none; }
+
+        /* Нижнее меню */
+        .tab-bar {
+            display: flex; border-top: 1px solid var(--border);
+            background: var(--nav-bg);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            padding: 6px 0 calc(4px + env(safe-area-inset-bottom) * 0.5);
+            flex-shrink: 0;
+        }
+        .tab {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 10.5px;
+            padding: 3px 4px;
+            cursor: pointer;
+            transition: color 0.2s, opacity 0.2s;
+            letter-spacing: 0.5px;
+        }
+        .tab.active { color: var(--gold-bright); font-weight: 500; }
+        .tab-svg {
+            width: 20px; height: 20px;
+            margin-bottom: 3px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 1.45;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: transform 0.2s;
+        }
+        .tab.active .tab-svg {
+            stroke-width: 1.65;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- СТАРТОВЫЙ ЭКРАН ВЫБОРА ДЛИТЕЛЬНОСТИ НА ВЕСЬ ЭКРАН -->
+    <div class="welcome-overlay" id="welcomeScreen">
+        <div class="welcome-head">
+            <div class="welcome-sub">УТРЕННЯЯ САДХАНА</div>
+            <h1 class="welcome-title">Длительность практики</h1>
+        </div>
+
+        <div class="duration-stack">
+            <button class="dur-card" onclick="selectPracticeDuration(15)">
+                <span class="dur-mins">15</span>
+            </button>
+
+            <button class="dur-card featured" onclick="selectPracticeDuration(20)">
+                <span class="dur-mins">20</span>
+            </button>
+
+            <button class="dur-card" onclick="selectPracticeDuration(30)">
+                <span class="dur-mins">30</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ШАПКА -->
+    <div class="header">
+        <div class="header-titles">
+            <div class="header-sub-row">
+                <span class="header-sub-label" id="headerSubLabel">САДХАНА •</span>
+                <button class="dur-pill-btn" id="durSelectBtn" onclick="openDurationScreen()">20 минут</button>
+            </div>
+            <div class="header-main" id="headerTitle">Утренняя Крийя</div>
+        </div>
+        <div class="header-actions">
+            <button class="icon-btn" id="soundToggleBtn" onclick="toggleSound()" title="Звук">
+                <svg id="iconSoundOn" viewBox="0 0 24 24">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+                <svg id="iconSoundOff" viewBox="0 0 24 24" style="display:none;">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+            <button class="icon-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Сменить тему">
+                <svg id="iconSun" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="4"></circle>
+                    <line x1="12" y1="2" x2="12" y2="4"></line>
+                    <line x1="12" y1="20" x2="12" y2="22"></line>
+                    <line x1="4.93" y1="4.93" x2="6.34" y2="6.34"></line>
+                    <line x1="17.66" y1="17.66" x2="19.07" y2="19.07"></line>
+                    <line x1="2" y1="12" x2="4" y2="12"></line>
+                    <line x1="20" y1="12" x2="22" y2="12"></line>
+                    <line x1="4.93" y1="19.07" x2="6.34" y2="17.66"></line>
+                    <line x1="17.66" y1="6.34" x2="19.07" y2="4.93"></line>
+                </svg>
+                <svg id="iconMoon" viewBox="0 0 24 24" style="display:none;">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 1: ПРАКТИКА -->
+    <div class="content active" id="tab-practice">
+        
+        <div class="timer-wrapper">
+            <svg class="timer-svg" viewBox="0 0 240 240">
+                <circle class="ring-bg" cx="120" cy="120" r="112" stroke-width="2" />
+                <circle class="ring-outer" id="ringTotal" cx="120" cy="120" r="112" stroke-width="2.5"
+                        stroke-dasharray="703.72" stroke-dashoffset="0" />
+                
+                <circle class="ring-bg" cx="120" cy="120" r="103" stroke-width="1.5" />
+                <circle class="ring-inner" id="ringStage" cx="120" cy="120" r="103" stroke-width="2"
+                        stroke-dasharray="647.17" stroke-dashoffset="0" />
+            </svg>
+            <div class="timer-inner">
+                <div class="stage-label" id="stageStepLabel">ЭТАП 1 ИЗ 4</div>
+                <div class="timer-time" id="stageTimeDisplay">01:00</div>
+                <div class="timer-total-rem" id="totalRemDisplay">Общий остаток 20:00</div>
+            </div>
+        </div>
+
+        <div class="phase-info">
+            <h2 class="phase-title" id="phaseTitle">Настройка оси</h2>
+            <p class="phase-desc" id="phaseDesc">Прямая спина без опоры. Взгляд мягко направлен в точку межбровья. Расслабьте челюсть и плечи.</p>
+        </div>
+        
+        <div class="counters">
+            <button class="counter-btn" onclick="incAttention()">
+                <span class="counter-val" id="attCount">0</span>
+                <span class="counter-lbl">Возврат внимания</span>
+            </button>
+            <button class="counter-btn" onclick="incStillness()">
+                <span class="counter-val" id="stillCount">0</span>
+                <span class="counter-lbl">Срыв неподвижности</span>
+            </button>
+        </div>
+        
+        <div class="controls">
+            <button class="btn btn-primary" id="startBtn" onclick="toggleTimer()">Начать практику</button>
+            <button class="btn btn-secondary" id="finishBtn" style="display:none;" onclick="finishSession()">Завершить</button>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 2: НАСТРОЙКИ -->
+    <div class="content" id="tab-settings">
+        
+        <div class="sub-nav">
+            <div class="sub-tab active" onclick="switchSubTab('tech', this)">Техника</div>
+            <div class="sub-tab" onclick="switchSubTab('tests', this)">Тест</div>
+            <div class="sub-tab" onclick="switchSubTab('stats', this)">Журнал</div>
+        </div>
+
+        <!-- ПОДВКЛАДКА 1: ТЕХНИКА -->
+        <div class="sub-content active" id="sub-tech">
+            <div class="card">
+                <h3 id="techTitle1">1. Настройка оси (00:00 – 01:00)</h3>
+                <p id="techDesc1">1 минута. Сядьте с прямой спиной без опоры. Мягко направьте взгляд закрытых глаз в точку межбровья (кутастха). Полностью расслабьте челюсть, плечи и живот.</p>
+            </div>
+            <div class="card">
+                <h3 id="techTitle2">2. Нади Шодхана (01:00 – 06:00)</h3>
+                <p id="techDesc2">5 минут. Попеременное дыхание ноздрями без задержек. Ритм 4–8 (тихие микроколокольчики): вдох 4 сек (колокольчик вдоха → верхний колокольчик), плавный выдох 8 сек до следующего цикла.</p>
+            </div>
+            <div class="card">
+                <h3 id="techTitle3">3. Асана-стхира + Хонг-Со (06:00 – 18:00)</h3>
+                <p id="techDesc3">12 минут. Полная физическая неподвижность тела. Отпустите контроль над дыханием. Наблюдайте за естественным потоком: на вдохе мысленно произносите «Хонг», на выдохе — «Со».</p>
+            </div>
+            <div class="card">
+                <h3 id="techTitle4">4. Внутренний штиль (18:00 – 20:00)</h3>
+                <p id="techDesc4">2 минуты. Пратьяхара. Отпустите мантру и наблюдение за дыханием. Пребывайте в чистом внутреннем покое и тишине.</p>
+            </div>
+        </div>
+
+        <!-- ПОДВКЛАДКА 2: ТЕСТЫ И ВЕЧЕР -->
+        <div class="sub-content" id="sub-tests">
+            <div class="card">
+                <h3>Еженедельный тест дыхания (60 сек)</h3>
+                <p>Проводите в покое сразу после утренней практики. Нажимайте кнопку на каждый естественный вдох в течение 1 минуты. Целевой ориентир Крийи — падение с 14–16 до 6–8 циклов/мин.</p>
+                <div style="display:flex; justify-content:space-between; margin-bottom:12px; font-weight:500;">
+                    <span>Осталось: <span id="bTestSec" style="color:var(--gold-bright)">60</span> сек</span>
+                    <span>Циклов: <span id="bTestCount" style="color:var(--green)">0</span></span>
+                </div>
+                <button class="btn btn-primary" id="bTestBtn" style="width:100%" onclick="handleBreathTest()">Начать 60-сек замер</button>
+            </div>
+
+            <div class="card">
+                <h3>Вечерний чек-ин: Реактивность дня</h3>
+                <p>Оцените реактивность за день по шкале от 0 (полный штиль) до 5 (сильная реактивность, выбило из равновесия).</p>
+                <div style="margin-bottom:8px; font-weight:500;">Реактивность: <span id="reactVal" style="color:var(--gold-bright)">1</span> / 5</div>
+                <input type="range" min="0" max="5" value="1" id="reactSlider" oninput="document.getElementById('reactVal').innerText = this.value">
+                <input type="text" id="reactNote" placeholder="Текстовая заметка (что вызвало реакцию?)">
+                <button class="btn btn-secondary" style="width:100%; color:var(--gold-bright)" onclick="saveCheckIn()">Сохранить итог дня</button>
+            </div>
+        </div>
+
+        <!-- ПОДВКЛАДКА 3: ЖУРНАЛ -->
+        <div class="sub-content" id="sub-stats">
+            <div class="card">
+                <h3>Сводка прогресса</h3>
+                <div class="stat-row"><span>Всего утренних сессий:</span><strong id="statTotalSessions" style="color:var(--gold-bright)">0</strong></div>
+                <div class="stat-row"><span>Последний замер дыхания:</span><strong id="statLastBreath" style="color:var(--gold-bright)">—</strong></div>
+                <div class="stat-row"><span>Средняя реактивность:</span><strong id="statAvgReact" style="color:var(--gold-bright)">—</strong></div>
+            </div>
+            
+            <div class="card">
+                <h3>История практик</h3>
+                <div id="historyList" style="font-size:13px; color:var(--text-muted);">Пока нет записей</div>
+            </div>
+
+            <div class="card">
+                <h3>Вечерние чек-ины</h3>
+                <div id="checkinList" style="font-size:13px; color:var(--text-muted);">Пока нет записей</div>
+            </div>
+            
+            <button class="btn btn-secondary" style="margin-top:auto; font-size:13px; color:#d9534f;" onclick="clearAllData()">Сбросить всю статистику</button>
+        </div>
+    </div>
+
+    <!-- НИЖНЕЕ МЕНЮ -->
+    <div class="tab-bar">
+        <div class="tab active" onclick="switchMainTab('practice', this)">
+            <svg class="tab-svg" viewBox="0 0 24 24">
+                <path d="M12 3c2.4 3.4 3.4 6.6 3.4 9.2 0 2.5-1.5 4.3-3.4 4.3s-3.4-1.8-3.4-4.3C8.6 9.6 9.6 6.4 12 3z"/>
+                <path d="M8.6 12.2C6.8 10.2 4.6 9.4 2.5 9.8c.5 3.6 3.1 6.7 6.8 6.7"/>
+                <path d="M15.4 12.2c1.8-2 4-2.8 6.1-2.4-.5 3.6-3.1 6.7-6.8 6.7"/>
+                <path d="M5.5 19.5c4.2 1.2 8.8 1.2 13 0"/>
+            </svg>
+            <span>Практика</span>
+        </div>
+        <div class="tab" onclick="switchMainTab('settings', this)">
+            <svg class="tab-svg" viewBox="0 0 24 24">
+                <line x1="4" y1="7" x2="20" y2="7"/>
+                <circle cx="9" cy="7" r="2.2" fill="var(--bg-bottom)"/>
+                <line x1="4" y1="12" x2="20" y2="12"/>
+                <circle cx="15" cy="12" r="2.2" fill="var(--bg-bottom)"/>
+                <line x1="4" y1="17" x2="20" y2="17"/>
+                <circle cx="10" cy="17" r="2.2" fill="var(--bg-bottom)"/>
+            </svg>
+            <span>Настройки</span>
+        </div>
+    </div>
+
+<script>
+    // --- ЗАПРОС ПОЛНОЭКРАННОГО РЕЖИМА ---
+    function requestAppFullscreen() {
+        try {
+            const docEl = document.documentElement;
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (docEl.requestFullscreen) {
+                    docEl.requestFullscreen().catch(() => {});
+                } else if (docEl.webkitRequestFullscreen) {
+                    docEl.webkitRequestFullscreen();
+                }
+            }
+        } catch (e) {}
+    }
+
+    // --- ПЕРЕКЛЮЧЕНИЕ ТЕМЫ ---
+    let isLightTheme = localStorage.getItem('kriya_theme') === 'light';
+    function applyTheme() {
+        if (isLightTheme) {
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.getElementById('iconSun').style.display = 'none';
+            document.getElementById('iconMoon').style.display = 'block';
+            document.getElementById('themeMeta').setAttribute('content', '#f7f3eb');
+        } else {
+            document.documentElement.removeAttribute('data-theme');
+            document.getElementById('iconSun').style.display = 'block';
+            document.getElementById('iconMoon').style.display = 'none';
+            document.getElementById('themeMeta').setAttribute('content', '#141310');
+        }
+    }
+    function toggleTheme() {
+        isLightTheme = !isLightTheme;
+        localStorage.setItem('kriya_theme', isLightTheme ? 'light' : 'dark');
+        applyTheme();
+        triggerHaptic(25);
+    }
+    applyTheme();
+
+    // --- ПЕРЕКЛЮЧЕНИЕ ЗВУКА ---
+    let soundEnabled = true;
+    function toggleSound() {
+        soundEnabled = !soundEnabled;
+        const btn = document.getElementById('soundToggleBtn');
+        if (soundEnabled) {
+            btn.classList.remove('muted');
+            document.getElementById('iconSoundOn').style.display = 'block';
+            document.getElementById('iconSoundOff').style.display = 'none';
+            initAudio();
+        } else {
+            btn.classList.add('muted');
+            document.getElementById('iconSoundOn').style.display = 'none';
+            document.getElementById('iconSoundOff').style.display = 'block';
+            stopBreathGuide();
+        }
+        triggerHaptic(25);
+    }
+
+    // --- ВИБРООТКЛИК ---
+    function triggerHaptic(pattern) {
+        try {
+            if ('vibrate' in navigator) {
+                navigator.vibrate(pattern);
+            }
+        } catch(e) {}
+    }
+
+    // --- АУДИО-СИНТЕЗАТОР ---
+    let audioCtx = null;
+    let activeBreathNodes = [];
+
+    function initAudio() {
+        if (!soundEnabled) return;
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function stopBreathGuide() {
+        activeBreathNodes.forEach(node => {
+            try {
+                if (node.stop) node.stop();
+                if (node.disconnect) node.disconnect();
+            } catch(e) {}
+        });
+        activeBreathNodes = [];
+    }
+
+    function playMicroChime(freq, startTime, maxGain = 0.010) {
+        if (!soundEnabled) return;
+        try {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, startTime);
+
+            gain.gain.setValueAtTime(0.0001, startTime);
+            gain.gain.exponentialRampToValueAtTime(maxGain, startTime + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.55);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(startTime);
+            osc.stop(startTime + 0.6);
+
+            activeBreathNodes.push(osc, gain);
+        } catch(e) {}
+    }
+
+    function playNadiBreathCycle() {
+        if (!soundEnabled) return;
+        try {
+            initAudio();
+            stopBreathGuide();
+            const now = audioCtx.currentTime + 0.05;
+
+            playMicroChime(659.25, now, 0.009);
+            playMicroChime(880.00, now + 4.0, 0.011);
+        } catch(e) {}
+    }
+
+    function playTone(freqs, duration = 3.5, delayStep = 0, baseGain = 0.14) {
+        if (!soundEnabled) return;
+        try {
+            initAudio();
+            const now = audioCtx.currentTime;
+            freqs.forEach((f, idx) => {
+                const start = now + idx * delayStep;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, start);
+                
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.exponentialRampToValueAtTime(baseGain / (1 + idx * 0.35), start + 0.06);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(start);
+                osc.stop(start + duration + 0.1);
+            });
+        } catch(e) {}
+    }
+
+    function playStageSound(stage) {
+        switch(stage) {
+            case 1:
+                playTone([220, 440, 659.25], 3.2, 0, 0.14);
+                break;
+            case 2:
+                playTone([277.18, 554.37, 329.63, 659.25], 3.0, 0.28, 0.13);
+                break;
+            case 3:
+                playTone([196.00, 293.66, 392.00, 587.33], 4.5, 0.05, 0.15);
+                break;
+            case 4:
+                playTone([493.88, 739.99, 987.77], 4.0, 0.15, 0.11);
+                break;
+            case 5:
+                playTone([220.00, 277.18, 329.63, 440.00, 659.25], 5.0, 0.22, 0.15);
+                break;
+        }
+    }
+
+    // --- БЛОКИРОВКА ЗАСЫПАНИЯ ЭКРАНА ---
+    let wakeLock = null;
+    async function requestWakeLock() {
+        try {
+            if ('wakeLock' in navigator) {
+                wakeLock = await navigator.wakeLock.request('screen');
+            }
+        } catch (err) {}
+    }
+    function releaseWakeLock() {
+        if (wakeLock !== null) {
+            wakeLock.release();
+            wakeLock = null;
+        }
+    }
+
+    // --- КОНФИГУРАЦИИ ДЛИТЕЛЬНОСТИ (15 / 20 / 30 МИНУТ) ---
+    const PRESETS = {
+        15: [1, 4, 8, 2],
+        20: [1, 5, 12, 2],
+        30: [2, 7, 18, 3]
+    };
+
+    let selectedMins = 20;
+    let totalSec = 20 * 60;
+    let stages = {};
+
+    const CIRC_OUTER = 2 * Math.PI * 112;
+    const CIRC_INNER = 2 * Math.PI * 103;
+
+    let elapsed = 0;
+    let timerInterval = null;
+    let isRunning = false;
+    let attCount = 0;
+    let stillCount = 0;
+    let currentStage = 1;
+    let activeMainTab = 'practice';
+
+    function buildStages(mins) {
+        const [m1, m2, m3, m4] = PRESETS[mins];
+        const s1 = m1 * 60;
+        const s2 = s1 + m2 * 60;
+        const s3 = s2 + m3 * 60;
+        const s4 = s3 + m4 * 60;
+
+        totalSec = s4;
+        stages = {
+            1: { start: 0,  end: s1, step: "ЭТАП 1 ИЗ 4", title: "Настройка оси", desc: "Прямая спина без опоры. Взгляд мягко направлен в точку межбровья. Расслабьте челюсть и плечи." },
+            2: { start: s1, end: s2, step: "ЭТАП 2 ИЗ 4", title: "Нади Шодхана", desc: "Попеременное дыхание ноздрями. Вдох 4 сек (колокольчик вдоха → верхний), плавный выдох 8 сек до следующего цикла." },
+            3: { start: s2, end: s3, step: "ЭТАП 3 ИЗ 4", title: "Асана-стхира и Хонг-Со", desc: "Полная неподвижность тела. Не управляйте дыханием. На естественном вдохе мысленно «Хонг», на выдохе — «Со»." },
+            4: { start: s3, end: s4, step: "ЭТАП 4 ИЗ 4", title: "Внутренний штиль", desc: "Пратьяхара. Отпустите мантру. Просто пребывайте в чистом внутреннем покое и тишине." },
+            5: { start: s4, end: s4, step: "ЗАВЕРШЕНО",   title: "Практика завершена", desc: "Отличная работа. Нажмите «Завершить», чтобы записать результат в журнал." }
+        };
+
+        document.getElementById('techTitle1').innerText = `1. Настройка оси (00:00 – ${formatMMSS(s1)})`;
+        document.getElementById('techDesc1').innerText = `${m1} мин. Сядьте с прямой спиной без опоры. Мягко направьте взгляд закрытых глаз в точку межбровья (кутастха). Полностью расслабьте челюсть, плечи и живот.`;
+
+        document.getElementById('techTitle2').innerText = `2. Нади Шодхана (${formatMMSS(s1)} – ${formatMMSS(s2)})`;
+        document.getElementById('techDesc2').innerText = `${m2} мин. Попеременное дыхание ноздрями без задержек. Ритм 4–8 (тихие микроколокольчики): вдох 4 сек от колокольчика вдоха до верхнего, плавный выдох 8 сек до начала следующего цикла.`;
+
+        document.getElementById('techTitle3').innerText = `3. Асана-стхира + Хонг-Со (${formatMMSS(s2)} – ${formatMMSS(s3)})`;
+        document.getElementById('techDesc3').innerText = `${m3} мин. Полная физическая неподвижность тела. Отпустите контроль над дыханием. Наблюдайте за естественным потоком: на вдохе мысленно произносите «Хонг», на выдохе — «Со».`;
+
+        document.getElementById('techTitle4').innerText = `4. Внутренний штиль (${formatMMSS(s3)} – ${formatMMSS(s4)})`;
+        document.getElementById('techDesc4').innerText = `${m4} мин. Пратьяхара. Отпустите мантру и наблюдение за дыханием. Пребывайте в чистом внутреннем покое и тишине.`;
+    }
+
+    function selectPracticeDuration(mins) {
+        requestAppFullscreen();
+        initAudio();
+        triggerHaptic(45);
+        selectedMins = mins;
+        elapsed = 0;
+        attCount = 0;
+        stillCount = 0;
+        currentStage = 1;
+        isRunning = false;
+        clearInterval(timerInterval);
+        stopBreathGuide();
+
+        document.getElementById('attCount').innerText = "0";
+        document.getElementById('stillCount').innerText = "0";
+        document.getElementById('startBtn').style.display = "block";
+        document.getElementById('startBtn').innerText = "Начать практику";
+        document.getElementById('finishBtn').style.display = "none";
+
+        buildStages(mins);
+        document.getElementById('durSelectBtn').innerText = `${selectedMins} минут`;
+        updateTimerUI();
+        document.getElementById('welcomeScreen').classList.add('hidden');
+    }
+
+    function openDurationScreen() {
+        if (isRunning) {
+            if (!confirm("Таймер сейчас идет. Остановить текущую сессию и изменить длительность?")) {
+                return;
+            }
+            clearInterval(timerInterval);
+            isRunning = false;
+            stopBreathGuide();
+            releaseWakeLock();
+        }
+        triggerHaptic(30);
+        document.getElementById('welcomeScreen').classList.remove('hidden');
+    }
+
+    function getStageBySeconds(sec) {
+        if (sec < stages[1].end) return 1;
+        if (sec < stages[2].end) return 2;
+        if (sec < stages[3].end) return 3;
+        if (sec < stages[4].end) return 4;
+        return 5;
+    }
+
+    function formatMMSS(seconds) {
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        return `${m}:${s}`;
+    }
+
+    function updateTimerUI() {
+        const remTotal = Math.max(0, totalSec - elapsed);
+        document.getElementById('totalRemDisplay').innerText = `Общий остаток ${formatMMSS(remTotal)}`;
+
+        const st = getStageBySeconds(elapsed);
+        if (st !== currentStage) {
+            currentStage = st;
+            stopBreathGuide();
+            playStageSound(st);
+            triggerHaptic(st === 5 ? [150, 100, 150, 100, 300] : [100, 80, 100]);
+        }
+
+        if (isRunning && st === 2) {
+            const stageElapsed = elapsed - stages[2].start;
+            if (stageElapsed >= 3 && (stageElapsed - 3) % 12 === 0) {
+                if (elapsed + 12 <= stages[2].end) {
+                    playNadiBreathCycle();
+                }
+            }
+        }
+
+        const stageObj = stages[st];
+        document.getElementById('stageStepLabel').innerText = stageObj.step;
+        document.getElementById('phaseTitle').innerText = stageObj.title;
+        document.getElementById('phaseDesc').innerText = stageObj.desc;
+
+        const totalRatio = Math.min(1, elapsed / totalSec);
+        document.getElementById('ringTotal').style.strokeDashoffset = CIRC_OUTER * totalRatio;
+
+        if (st < 5) {
+            const stageDuration = stageObj.end - stageObj.start;
+            const stageElapsed = elapsed - stageObj.start;
+            const stageRem = Math.max(0, stageDuration - stageElapsed);
+            const stageRatio = Math.min(1, stageElapsed / stageDuration);
+
+            document.getElementById('ringStage').style.strokeDashoffset = CIRC_INNER * stageRatio;
+            document.getElementById('stageTimeDisplay').innerText = formatMMSS(stageRem);
+        } else {
+            document.getElementById('ringStage').style.strokeDashoffset = CIRC_INNER;
+            document.getElementById('stageTimeDisplay').innerText = "00:00";
+        }
+    }
+
+    function toggleTimer() {
+        requestAppFullscreen();
+        initAudio();
+        if (isRunning) {
+            clearInterval(timerInterval);
+            isRunning = false;
+            stopBreathGuide();
+            releaseWakeLock();
+            triggerHaptic(40);
+            document.getElementById('startBtn').innerText = "Продолжить";
+        } else {
+            if (elapsed === 0) {
+                playStageSound(1);
+            }
+            isRunning = true;
+            requestWakeLock();
+            triggerHaptic(50);
+            document.getElementById('startBtn').innerText = "Пауза";
+            document.getElementById('finishBtn').style.display = "block";
+            timerInterval = setInterval(() => {
+                if (elapsed < totalSec) {
+                    elapsed++;
+                    updateTimerUI();
+                } else {
+                    clearInterval(timerInterval);
+                    isRunning = false;
+                    stopBreathGuide();
+                    releaseWakeLock();
+                    document.getElementById('startBtn').style.display = "none";
+                }
+            }, 1000);
+        }
+        updateTimerUI();
+    }
+
+    function incAttention() {
+        attCount++;
+        document.getElementById('attCount').innerText = attCount;
+        triggerHaptic(35);
+    }
+
+    function incStillness() {
+        stillCount++;
+        document.getElementById('stillCount').innerText = stillCount;
+        triggerHaptic([45, 65, 45]);
+    }
+
+    function finishSession() {
+        clearInterval(timerInterval);
+        isRunning = false;
+        stopBreathGuide();
+        releaseWakeLock();
+        triggerHaptic([60, 80, 120]);
+        
+        const db = getDB();
+        db.sessions.unshift({
+            date: new Date().toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }),
+            mins: Math.max(1, Math.round(elapsed / 60)),
+            att: attCount,
+            still: stillCount
+        });
+        saveDB(db);
+        
+        elapsed = 0; attCount = 0; stillCount = 0; currentStage = 1;
+        document.getElementById('attCount').innerText = "0";
+        document.getElementById('stillCount').innerText = "0";
+        document.getElementById('startBtn').style.display = "block";
+        document.getElementById('startBtn').innerText = "Начать практику";
+        document.getElementById('finishBtn').style.display = "none";
+        updateTimerUI();
+        alert("Практика сохранена в журнал.");
+    }
+
+    // --- ТЕСТ ДЫХАНИЯ ---
+    let bTesting = false;
+    let bSec = 60;
+    let bCount = 0;
+    let bInterval = null;
+
+    function handleBreathTest() {
+        const btn = document.getElementById('bTestBtn');
+        if (!bTesting) {
+            initAudio();
+            playStageSound(1);
+            triggerHaptic(50);
+            bTesting = true;
+            bSec = 60; bCount = 0;
+            document.getElementById('bTestCount').innerText = "0";
+            btn.innerText = "Нажать на ВДОХ (+1)";
+            btn.className = "btn btn-success";
+            
+            bInterval = setInterval(() => {
+                bSec--;
+                document.getElementById('bTestSec').innerText = bSec;
+                if (bSec <= 0) {
+                    clearInterval(bInterval);
+                    bTesting = false;
+                    playStageSound(4);
+                    triggerHaptic([120, 80, 120]);
+                    
+                    const db = getDB();
+                    db.breathTests.unshift({
+                        date: new Date().toLocaleDateString('ru-RU'),
+                        cycles: bCount
+                    });
+                    saveDB(db);
+                    
+                    btn.innerText = "Начать 60-сек замер";
+                    btn.className = "btn btn-primary";
+                    document.getElementById('bTestSec').innerText = "60";
+                    alert(`Замер завершен: ${bCount} циклов в минуту.`);
+                }
+            }, 1000);
+        } else {
+            bCount++;
+            document.getElementById('bTestCount').innerText = bCount;
+            triggerHaptic(30);
+        }
+    }
+
+    // --- ВЕЧЕРНИЙ ЧЕК-ИН ---
+    function saveCheckIn() {
+        const val = parseInt(document.getElementById('reactSlider').value);
+        const note = document.getElementById('reactNote').value.trim();
+        
+        const db = getDB();
+        db.checkIns.unshift({
+            date: new Date().toLocaleDateString('ru-RU'),
+            score: val,
+            note: note
+        });
+        saveDB(db);
+        triggerHaptic(40);
+        
+        document.getElementById('reactNote').value = "";
+        alert("Вечерний итог сохранен.");
+    }
+
+    // --- ХРАНИЛИЩЕ И СТАТИСТИКА ---
+    function getDB() {
+        const raw = localStorage.getItem('kriya_pwa_db');
+        return raw ? JSON.parse(raw) : { sessions: [], breathTests: [], checkIns: [] };
+    }
+
+    function saveDB(db) {
+        localStorage.setItem('kriya_pwa_db', JSON.stringify(db));
+        renderStats();
+    }
+
+    function renderStats() {
+        const db = getDB();
+        document.getElementById('statTotalSessions').innerText = db.sessions.length;
+        
+        if (db.breathTests.length > 0) {
+            document.getElementById('statLastBreath').innerText = `${db.breathTests[0].cycles} цикл/мин (${db.breathTests[0].date})`;
+        } else {
+            document.getElementById('statLastBreath').innerText = "—";
+        }
+        
+        if (db.checkIns.length > 0) {
+            const sum = db.checkIns.reduce((acc, item) => acc + item.score, 0);
+            document.getElementById('statAvgReact').innerText = `${(sum / db.checkIns.length).toFixed(1)} / 5`;
+        } else {
+            document.getElementById('statAvgReact').innerText = "—";
+        }
+        
+        const list = document.getElementById('historyList');
+        if (db.sessions.length === 0) {
+            list.innerHTML = "Пока нет записей";
+        } else {
+            list.innerHTML = db.sessions.map(s => `
+                <div class="stat-row" style="flex-direction:column; gap:4px;">
+                    <div style="display:flex; justify-content:space-between; color:var(--text-main);">
+                        <strong>${s.date}</strong>
+                        <span style="color:var(--gold-bright)">${s.mins} мин</span>
+                    </div>
+                    <div>Возвратов внимания: ${s.att} • Срывов неподвижности: ${s.still}</div>
+                </div>
+            `).join('');
+        }
+
+        const cList = document.getElementById('checkinList');
+        if (db.checkIns.length === 0) {
+            cList.innerHTML = "Пока нет записей";
+        } else {
+            cList.innerHTML = db.checkIns.map(c => `
+                <div class="stat-row" style="flex-direction:column; gap:4px;">
+                    <div style="display:flex; justify-content:space-between; color:var(--text-main);">
+                        <strong>${c.date}</strong>
+                        <span style="color:var(--gold-bright)">Реактивность: ${c.score} / 5</span>
+                    </div>
+                    ${c.note ? `<div style="color:var(--text-muted); font-style:italic;">«${c.note}»</div>` : ''}
+                </div>
+            `).join('');
+        }
+    }
+
+    function clearAllData() {
+        if (confirm("Удалить всю историю практик и тестов?")) {
+            localStorage.removeItem('kriya_pwa_db');
+            renderStats();
+            triggerHaptic([50, 50, 50]);
+        }
+    }
+
+    // --- НАВИГАЦИЯ ---
+    function switchMainTab(tabName, el) {
+        activeMainTab = tabName;
+        document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        
+        document.getElementById('tab-' + tabName).classList.add('active');
+        el.classList.add('active');
+        
+        if (tabName === 'practice') {
+            document.getElementById('headerSubLabel').innerText = 'САДХАНА •';
+            document.getElementById('durSelectBtn').style.display = 'inline-block';
+            document.getElementById('durSelectBtn').innerText = `${selectedMins} минут`;
+            document.getElementById('headerTitle').innerText = 'Утренняя Крийя';
+        } else {
+            document.getElementById('headerSubLabel').innerText = 'ПРАКТИКА И ДАННЫЕ';
+            document.getElementById('durSelectBtn').style.display = 'none';
+            document.getElementById('headerTitle').innerText = 'Настройки';
+            renderStats();
+        }
+    }
+
+    function switchSubTab(subName, el) {
+        document.querySelectorAll('.sub-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+        
+        document.getElementById('sub-' + subName).classList.add('active');
+        el.classList.add('active');
+        
+        if (subName === 'stats') renderStats();
+    }
+
+    buildStages(20);
+    updateTimerUI();
+    renderStats();
+</script>
+</body>
+</html>
